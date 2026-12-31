@@ -265,14 +265,14 @@ export default function SettingsView({
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#4ECDC4]/60 transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-[#4ECDC4]" />
-              Export Data (.json)
+              Export My Data (.json)
             </button>
             <button
               onClick={() => fileInputRef.current?.click()}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#F5B742]/60 transition-colors"
             >
               <Upload className="w-3.5 h-3.5 text-[#F5B742]" />
-              Import Data (.json)
+              Import Backup (.json)
             </button>
             <button
               onClick={handleReset}

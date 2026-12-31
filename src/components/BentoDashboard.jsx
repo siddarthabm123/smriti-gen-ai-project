@@ -26,6 +26,7 @@ import {
   HISTORICAL_TREND_BASELINE,
   daysAgoISO,
   formatReadableDate,
+  getTimeOfDayZone,
 } from '../data/seedEntries';
 import { askMyDiary } from '../services/aiEngine';
 
@@ -48,7 +49,7 @@ export default function BentoDashboard({
   entries,
   settings,
   onOpenWeeklyDigest,
-  onOpenEntry,
+  onJumpToTimelineEntry,
 }) {
   const [question, setQuestion] = useState('');
   const [qaResult, setQaResult] = useState(null);
@@ -222,9 +223,8 @@ export default function BentoDashboard({
   };
 
   const handleCitationClick = (sourceId) => {
-    const target = entries.find((e) => e.id === sourceId);
-    if (target && onOpenEntry) {
-      onOpenEntry(target);
+    if (onJumpToTimelineEntry) {
+      onJumpToTimelineEntry(sourceId);
     }
   };
 
@@ -548,18 +548,22 @@ export default function BentoDashboard({
                       <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
                         Grounded Citations:
                       </span>
-                      {qaResult.sources.map((s) => (
-                        <button
-                          key={s.id}
-                          onClick={() => handleCitationClick(s.id)}
-                          className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#171A21] border border-[#262B36] text-[#4ECDC4] hover:border-[#4ECDC4] hover:bg-[#4ECDC4]/10 transition-colors inline-flex items-center gap-1"
-                          title={`Jump to "${s.title}"`}
-                        >
-                          <span>[{formatReadableDate(s.date)}]</span>
-                          <span className="hidden sm:inline text-[#9CA3AF]">· {s.title}</span>
-                          <ArrowUpRight className="w-3 h-3" />
-                        </button>
-                      ))}
+                      {qaResult.sources.map((s) => {
+                        const shortDate = formatReadableDate(s.date).replace(/^[A-Za-z]+,\s*/, '');
+                        const zone = getTimeOfDayZone(s.createdAt);
+                        return (
+                          <button
+                            key={s.id}
+                            onClick={() => handleCitationClick(s.id)}
+                            className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#171A21] border border-[#262B36] text-[#4ECDC4] hover:border-[#4ECDC4] hover:bg-[#4ECDC4]/10 transition-colors inline-flex items-center gap-1"
+                            title={`Jump to "${s.title}" on Activity Timeline`}
+                          >
+                            <span>[{shortDate} · {zone}]</span>
+                            <span className="hidden sm:inline text-[#9CA3AF]">· {s.title}</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

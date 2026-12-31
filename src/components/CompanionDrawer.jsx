@@ -9,6 +9,7 @@ import {
   X,
   AlertCircle,
   FileText,
+  MessageCircleQuestion,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -324,6 +325,18 @@ export default function CompanionDrawer({
                         </li>
                       ))}
                     </ul>
+                  </div>
+                )}
+
+                {/* AI Follow-Up Reflection Prompt */}
+                {summary.followUpQuestion && (
+                  <div className="p-4 rounded-xl bg-[#F5B742]/10 border border-[#F5B742]/30">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#F5B742] flex items-center gap-1.5 mb-1.5">
+                      <MessageCircleQuestion className="w-3.5 h-3.5" /> Reflection Prompt
+                    </span>
+                    <p className="text-xs text-[#F3F4F6] italic leading-relaxed">
+                      “{summary.followUpQuestion}”
+                    </p>
                   </div>
                 )}
               </motion.div>

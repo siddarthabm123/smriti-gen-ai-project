@@ -5,6 +5,7 @@ function userKeys(userId = 'guest') {
     ENTRIES: `smriti_user_${userId}_entries`,
     SETTINGS: `smriti_user_${userId}_settings`,
     WEEKLY_DIGEST: `smriti_user_${userId}_weekly_digest`,
+    DRAFT: `smriti_user_${userId}_draft`,
   };
 }
 
@@ -80,11 +81,40 @@ export function saveWeeklyDigest(digest, userId = 'guest') {
   }
 }
 
+export function loadDraft(userId = 'guest') {
+  const keys = userKeys(userId);
+  try {
+    const raw = localStorage.getItem(keys.DRAFT);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(draft, userId = 'guest') {
+  const keys = userKeys(userId);
+  try {
+    localStorage.setItem(keys.DRAFT, JSON.stringify(draft));
+  } catch (e) {
+    console.error('Failed to persist draft:', e);
+  }
+}
+
+export function clearDraft(userId = 'guest') {
+  const keys = userKeys(userId);
+  try {
+    localStorage.removeItem(keys.DRAFT);
+  } catch {
+    // ignore
+  }
+}
+
 export function resetDemoData(userId = 'guest') {
   const keys = userKeys(userId);
   try {
     localStorage.setItem(keys.ENTRIES, JSON.stringify(SEED_ENTRIES));
     localStorage.removeItem(keys.WEEKLY_DIGEST);
+    localStorage.removeItem(keys.DRAFT);
     return SEED_ENTRIES;
   } catch {
     return SEED_ENTRIES;

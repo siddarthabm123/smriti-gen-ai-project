@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cpu } from 'lucide-react';
 import AuthScreen from './components/AuthScreen';
@@ -19,6 +19,9 @@ import {
   saveSettings,
   loadWeeklyDigest,
   saveWeeklyDigest,
+  loadDraft,
+  saveDraft,
+  clearDraft,
   resetDemoData,
 } from './utils/storage';
 import { summarizeEntry, detectFocusAreas } from './services/aiEngine';
@@ -48,37 +51,61 @@ export default function App() {
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [summaryError, setSummaryError] = useState('');
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [highlightedEntryId, setHighlightedEntryId] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const loadedUserIdRef = useRef(null);
 
   // Load isolated per-user data whenever active session changes
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      loadedUserIdRef.current = null;
+      return;
+    }
     const userEntries = loadEntries(userId);
     const userSettings = loadSettings(userId, session?.name);
     const userDigest = loadWeeklyDigest(userId);
+    const savedDraft = loadDraft(userId);
 
+    loadedUserIdRef.current = userId;
     setEntries(userEntries);
     setSettings(userSettings);
     setWeeklyDigest(userDigest);
 
     const todayIso = daysAgoISO(0);
     const existingToday = userEntries.find((e) => e.date === todayIso);
-    setDraft(existingToday || createEmptyDraft());
+    if (savedDraft && (savedDraft.content?.trim() || savedDraft.title?.trim())) {
+      setDraft(savedDraft);
+    } else {
+      setDraft(existingToday || createEmptyDraft());
+    }
     setActiveTab('today');
     setSummaryError('');
+    setHighlightedEntryId(null);
   }, [userId, session?.name]);
 
-  // Persist entries & settings strictly under current userId
+  // Persist entries & settings strictly under current userId (only after initial load)
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || loadedUserIdRef.current !== userId) return;
     saveEntries(entries, userId);
   }, [entries, userId]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || loadedUserIdRef.current !== userId) return;
     saveSettings(settings, userId);
   }, [settings, userId]);
+
+  // Auto-save in-progress draft to per-user localStorage key
+  useEffect(() => {
+    if (!userId) return undefined;
+    if (!draft.content?.trim() && !draft.title?.trim()) return undefined;
+    const timer = setTimeout(() => {
+      saveDraft(draft, userId);
+      setDraftSaved(true);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [draft, userId]);
 
   const isLiveMode =
     settings.aiMode === 'live' && Boolean(settings.geminiApiKey?.trim());
@@ -116,6 +143,8 @@ export default function App() {
     if (!draft.content.trim()) return;
     const saved = upsertDraftIntoEntries(draft);
     setDraft(saved);
+    if (userId) clearDraft(userId);
+    setDraftSaved(false);
     setSavedFeedback(true);
     setTimeout(() => setSavedFeedback(false), 2000);
   };
@@ -136,6 +165,8 @@ export default function App() {
       };
       const saved = upsertDraftIntoEntries(updated);
       setDraft(saved);
+      if (userId) clearDraft(userId);
+      setDraftSaved(false);
       setSavedFeedback(true);
       setTimeout(() => setSavedFeedback(false), 2000);
     } catch (err) {
@@ -143,7 +174,7 @@ export default function App() {
     } finally {
       setIsSummarizing(false);
     }
-  }, [draft, isSummarizing, settings, upsertDraftIntoEntries]);
+  }, [draft, isSummarizing, settings, userId, upsertDraftIntoEntries]);
 
   // Global Keyboard Shortcuts: Ctrl/Cmd + K -> Search & Memory, Ctrl/Cmd + Enter -> Summarize
   useEffect(() => {
@@ -170,6 +201,11 @@ export default function App() {
     setDraft(entry);
     setSummaryError('');
     setActiveTab('today');
+  };
+
+  const handleJumpToTimelineEntry = (entryId) => {
+    setHighlightedEntryId(entryId);
+    setActiveTab('timeline');
   };
 
   const handleDeleteEntry = (id) => {
@@ -273,6 +309,7 @@ export default function App() {
                   isSummarizing={isSummarizing}
                   settings={settings}
                   savedFeedback={savedFeedback}
+                  draftSaved={draftSaved}
                   onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
                 />
                 <CompanionDrawer
@@ -300,6 +337,8 @@ export default function App() {
                   entries={entries}
                   onLoadInEditor={handleLoadInEditor}
                   onDeleteEntry={handleDeleteEntry}
+                  highlightedEntryId={highlightedEntryId}
+                  onClearHighlight={() => setHighlightedEntryId(null)}
                 />
               </motion.div>
             )}
@@ -335,7 +374,7 @@ export default function App() {
                   entries={entries}
                   settings={settings}
                   onOpenWeeklyDigest={() => setActiveTab('summaries')}
-                  onOpenEntry={handleLoadInEditor}
+                  onJumpToTimelineEntry={handleJumpToTimelineEntry}
                 />
               </motion.div>
             )}
@@ -353,6 +392,7 @@ export default function App() {
                   entries={entries}
                   settings={settings}
                   onOpenEntry={handleLoadInEditor}
+                  onJumpToTimelineEntry={handleJumpToTimelineEntry}
                 />
               </motion.div>
             )}

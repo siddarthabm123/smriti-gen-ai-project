@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Calendar,
   Clock,
@@ -10,6 +10,11 @@ import {
   Sunrise,
   Sun,
   Moon,
+  Sparkles,
+  FileText,
+  CheckCircle2,
+  Lightbulb,
+  ListTodo,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
@@ -43,8 +48,29 @@ const ZONES = [
   },
 ];
 
-export default function ActivityTimeline({ entries, onLoadInEditor, onDeleteEntry }) {
+export default function ActivityTimeline({
+  entries,
+  onLoadInEditor,
+  onDeleteEntry,
+  highlightedEntryId,
+  onClearHighlight,
+}) {
   const [expandedId, setExpandedId] = useState(entries[0]?.id || null);
+  const [diffModeById, setDiffModeById] = useState({}); // 'split' | 'raw' | 'distilled'
+  const cardRefs = useRef({});
+
+  useEffect(() => {
+    if (!highlightedEntryId) return;
+    setExpandedId(highlightedEntryId);
+    const el = cardRefs.current[highlightedEntryId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const timer = setTimeout(() => {
+      if (onClearHighlight) onClearHighlight();
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [highlightedEntryId, onClearHighlight]);
 
   const groupedByZone = useMemo(() => {
     const sorted = [...entries].sort((a, b) => {
@@ -63,6 +89,10 @@ export default function ActivityTimeline({ entries, onLoadInEditor, onDeleteEntr
 
   const getChipColor = (chipId) =>
     QUICK_CHIPS.find((c) => c.id === chipId)?.color || '#9CA3AF';
+
+  const getDiffMode = (id) => diffModeById[id] || 'split';
+  const setDiffMode = (id, mode) =>
+    setDiffModeById((prev) => ({ ...prev, [id]: mode }));
 
   return (
     <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-8">
@@ -116,11 +146,16 @@ export default function ActivityTimeline({ entries, onLoadInEditor, onDeleteEntr
                     <div className="relative pl-6 border-l border-[#262B36] space-y-5">
                       {items.map((entry, idx) => {
                         const isExpanded = expandedId === entry.id;
+                        const isHighlighted = highlightedEntryId === entry.id;
                         const energy = entry.summary?.energyScore;
                         const timeStr = formatTimeAMPM(entry.createdAt);
+                        const mode = getDiffMode(entry.id);
                         return (
                           <motion.div
                             key={entry.id}
+                            ref={(el) => {
+                              cardRefs.current[entry.id] = el;
+                            }}
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: idx * 0.03 }}
@@ -131,7 +166,13 @@ export default function ActivityTimeline({ entries, onLoadInEditor, onDeleteEntr
                               style={{ borderColor: zone.accent }}
                             />
 
-                            <div className="editorial-card p-5 sm:p-6">
+                            <div
+                              className={`editorial-card p-5 sm:p-6 transition-all ${
+                                isHighlighted
+                                  ? 'ring-2 ring-[#F5B742] border-[#F5B742]/70 shadow-lg shadow-[#F5B742]/10'
+                                  : ''
+                              }`}
+                            >
                               <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
                                 <div>
                                   <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[#9CA3AF] mb-1">
@@ -180,7 +221,10 @@ export default function ActivityTimeline({ entries, onLoadInEditor, onDeleteEntr
                               </div>
 
                               {entry.chips?.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 mb-3">
+                                <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                                  <span className="font-mono text-[10px] text-[#9CA3AF]/80 mr-1">
+                                    Auto-detected Focus:
+                                  </span>
                                   {entry.chips.map((c) => (
                                     <span
                                       key={c}
@@ -205,22 +249,115 @@ export default function ActivityTimeline({ entries, onLoadInEditor, onDeleteEntr
                               >
                                 {isExpanded ? (
                                   <>
-                                    <ChevronUp className="w-3.5 h-3.5" /> Hide full journal note
+                                    <ChevronUp className="w-3.5 h-3.5" /> Hide Raw → Distilled View
                                   </>
                                 ) : (
                                   <>
-                                    <ChevronDown className="w-3.5 h-3.5" /> Read full journal note
+                                    <ChevronDown className="w-3.5 h-3.5" />{' '}
+                                    {entry.summary ? 'Compare Raw → Distilled' : 'Read full journal note'}
                                   </>
                                 )}
                               </button>
 
                               {isExpanded && (
-                                <div className="mt-4 pt-4 border-t border-[#262B36] space-y-3">
-                                  <p className="text-sm text-[#F3F4F6]/90 whitespace-pre-line leading-relaxed">
-                                    {entry.content}
-                                  </p>
+                                <div className="mt-4 pt-4 border-t border-[#262B36] space-y-4">
+                                  {entry.summary ? (
+                                    <>
+                                      {/* Diff Mode Selector */}
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#9CA3AF]">
+                                          Raw → Distilled Comparison
+                                        </span>
+                                        <div className="inline-flex p-0.5 rounded-lg bg-[#0F1115] border border-[#262B36]">
+                                          {[
+                                            { id: 'split', label: 'Side-by-Side' },
+                                            { id: 'raw', label: 'Raw' },
+                                            { id: 'distilled', label: 'Distilled' },
+                                          ].map((opt) => (
+                                            <button
+                                              key={opt.id}
+                                              onClick={() => setDiffMode(entry.id, opt.id)}
+                                              className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors ${
+                                                mode === opt.id
+                                                  ? 'bg-[#1D212B] text-[#F5B742]'
+                                                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                                              }`}
+                                            >
+                                              {opt.label}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+
+                                      <div
+                                        className={`grid gap-4 ${
+                                          mode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                                        }`}
+                                      >
+                                        {(mode === 'split' || mode === 'raw') && (
+                                          <div className="p-4 rounded-xl bg-[#0F1115]/90 border border-[#262B36]">
+                                            <span className="font-mono text-[10px] uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5 mb-2">
+                                              <FileText className="w-3 h-3" /> Raw Journal / Voice
+                                            </span>
+                                            <p className="text-xs text-[#F3F4F6]/85 whitespace-pre-line leading-relaxed font-mono">
+                                              {entry.content}
+                                            </p>
+                                          </div>
+                                        )}
+
+                                        {(mode === 'split' || mode === 'distilled') && (
+                                          <div className="p-4 rounded-xl bg-[#0F1115]/90 border border-[#4ECDC4]/30 space-y-3">
+                                            <span className="font-mono text-[10px] uppercase tracking-wider text-[#4ECDC4] flex items-center gap-1.5">
+                                              <Sparkles className="w-3 h-3" /> AI Distilled Output
+                                            </span>
+                                            {entry.summary.wins?.length > 0 && (
+                                              <div>
+                                                <span className="font-mono text-[10px] text-[#4ECDC4] flex items-center gap-1 mb-1">
+                                                  <CheckCircle2 className="w-3 h-3" /> Wins
+                                                </span>
+                                                <ul className="space-y-1 text-xs text-[#F3F4F6]/90">
+                                                  {entry.summary.wins.map((w, i) => (
+                                                    <li key={i}>• {w}</li>
+                                                  ))}
+                                                </ul>
+                                              </div>
+                                            )}
+                                            {entry.summary.learnings?.length > 0 && (
+                                              <div>
+                                                <span className="font-mono text-[10px] text-[#F5B742] flex items-center gap-1 mb-1">
+                                                  <Lightbulb className="w-3 h-3" /> Learnings
+                                                </span>
+                                                <ul className="space-y-1 text-xs text-[#F3F4F6]/90">
+                                                  {entry.summary.learnings.map((l, i) => (
+                                                    <li key={i}>• {l}</li>
+                                                  ))}
+                                                </ul>
+                                              </div>
+                                            )}
+                                            {entry.summary.pendingTasks?.length > 0 && (
+                                              <div>
+                                                <span className="font-mono text-[10px] text-[#FF6B6B] flex items-center gap-1 mb-1">
+                                                  <ListTodo className="w-3 h-3" /> Pending Tasks
+                                                </span>
+                                                <ul className="space-y-1 text-xs text-[#F3F4F6]/90">
+                                                  {entry.summary.pendingTasks.map((t, i) => (
+                                                    <li key={i}>• {t}</li>
+                                                  ))}
+                                                </ul>
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <p className="text-sm text-[#F3F4F6]/90 whitespace-pre-line leading-relaxed">
+                                      {entry.content}
+                                    </p>
+                                  )}
+
                                   {entry.summary?.tags?.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5 pt-2">
+                                    <div className="flex flex-wrap gap-1.5 pt-1">
                                       {entry.summary.tags.map((t) => (
                                         <span
                                           key={t}

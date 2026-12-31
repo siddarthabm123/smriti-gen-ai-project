@@ -48,6 +48,7 @@ export default function WritingDesk({
   isSummarizing,
   settings,
   savedFeedback,
+  draftSaved,
   onOpenMobileDrawer,
 }) {
   const [isRecording, setIsRecording] = useState(false);
@@ -292,68 +293,69 @@ export default function WritingDesk({
         </p>
 
         {/* Voice-First Primary Capture Bar */}
-        <div className="mb-6 p-3.5 rounded-2xl bg-[#171A21] border border-[#262B36] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={handleMicClick}
-              disabled={isCleaningVoice}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 ${
-                isRecording
-                  ? 'bg-[#FF6B6B] text-[#0F1115] shadow-lg shadow-[#FF6B6B]/25'
-                  : 'bg-[#F5B742] hover:bg-[#f7c564] text-[#0F1115] shadow-lg shadow-[#F5B742]/15'
-              }`}
-            >
-              {isCleaningVoice ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : isRecording ? (
-                <Square className="w-3.5 h-3.5 fill-current" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
-              <span>
-                {isCleaningVoice
-                  ? 'Polishing Voice...'
-                  : isRecording
-                  ? 'Stop & Clean Voice'
-                  : 'Start Voice Entry'}
-              </span>
-            </button>
-
-            {isRecording ? (
-              <div className="flex items-center gap-2.5 min-w-0">
-                {/* Pulsing Amber Waveform */}
-                <div className="flex items-center gap-1 h-5 shrink-0" aria-hidden="true">
-                  {[0.4, 0.9, 0.6, 1.0, 0.5].map((h, i) => (
-                    <motion.span
-                      key={i}
-                      animate={{ scaleY: [0.35, h, 0.35] }}
-                      transition={{
-                        repeat: Infinity,
-                        duration: 0.75,
-                        delay: i * 0.1,
-                      }}
-                      className="w-1 h-4 rounded-full bg-[#F5B742] origin-center"
-                    />
-                  ))}
-                </div>
-                <span className="text-xs text-[#F3F4F6] truncate">
-                  {interimTranscript || 'Listening... speak naturally'}
+        <div className="mb-6 p-3.5 rounded-2xl bg-[#171A21] border border-[#262B36] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={handleMicClick}
+                disabled={isCleaningVoice}
+                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 ${
+                  isRecording
+                    ? 'bg-[#FF6B6B] text-[#0F1115] shadow-lg shadow-[#FF6B6B]/25'
+                    : 'bg-[#F5B742] hover:bg-[#f7c564] text-[#0F1115] shadow-lg shadow-[#F5B742]/15'
+                }`}
+              >
+                {isCleaningVoice ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : isRecording ? (
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                ) : (
+                  <Mic className="w-4 h-4" />
+                )}
+                <span>
+                  {isCleaningVoice
+                    ? 'Polishing Voice...'
+                    : isRecording
+                    ? 'Stop & Clean Voice'
+                    : 'Start Voice Entry'}
                 </span>
-              </div>
-            ) : (
-              <span className="text-xs text-[#9CA3AF] hidden sm:inline">
-                Speak your day — Smriti auto-punctuates & removes filler words.
-              </span>
-            )}
-          </div>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setVoiceFallbackOpen(true)}
-            className="text-[11px] font-mono text-[#9CA3AF] hover:text-[#4ECDC4] transition-colors"
-          >
-            Paste Transcript
-          </button>
+              {isRecording && (
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {/* Pulsing Amber Waveform */}
+                  <div className="flex items-center gap-1 h-5 shrink-0" aria-hidden="true">
+                    {[0.4, 0.9, 0.6, 1.0, 0.5].map((h, i) => (
+                      <motion.span
+                        key={i}
+                        animate={{ scaleY: [0.35, h, 0.35] }}
+                        transition={{
+                          repeat: Infinity,
+                          duration: 0.75,
+                          delay: i * 0.1,
+                        }}
+                        className="w-1 h-4 rounded-full bg-[#F5B742] origin-center"
+                      />
+                    ))}
+                  </div>
+                  <span className="text-xs text-[#F3F4F6] truncate">
+                    {interimTranscript || 'Listening... speak naturally'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setVoiceFallbackOpen(true)}
+              className="text-[11px] font-mono text-[#9CA3AF] hover:text-[#4ECDC4] transition-colors"
+            >
+              Paste Transcript
+            </button>
+          </div>
+          <p className="text-[11px] text-[#9CA3AF] leading-relaxed">
+            Speak naturally—Smriti adds punctuation and detects focus areas automatically.
+          </p>
         </div>
 
         {/* Inline Voice Permission / Support Notice */}
@@ -472,6 +474,12 @@ export default function WritingDesk({
                   {liveMood.label}
                 </motion.span>
               </AnimatePresence>
+
+              {draftSaved && !savedFeedback && (
+                <span className="font-mono text-[10px] text-[#4ECDC4]">
+                  Draft saved
+                </span>
+              )}
 
               <span className="hidden md:inline-flex items-center gap-1 font-mono text-[10px] text-[#9CA3AF]/70">
                 <Lock className="w-3 h-3" /> Private to your account

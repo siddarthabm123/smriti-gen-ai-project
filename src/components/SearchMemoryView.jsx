@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Search, Sparkles, Send, Loader2, Tag, ArrowUpRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { askMyDiary } from '../services/aiEngine';
-import { formatReadableDate, formatTimeAMPM } from '../data/seedEntries';
+import { formatReadableDate, formatTimeAMPM, getTimeOfDayZone } from '../data/seedEntries';
 
 const SUGGESTIONS = [
   'What drained my energy this week?',
@@ -11,7 +11,12 @@ const SUGGESTIONS = [
   'What tasks are still pending?',
 ];
 
-export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
+export default function SearchMemoryView({
+  entries,
+  settings,
+  onOpenEntry,
+  onJumpToTimelineEntry,
+}) {
   const [keyword, setKeyword] = useState('');
   const [activeTag, setActiveTag] = useState('All');
   const [question, setQuestion] = useState('');
@@ -59,6 +64,10 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
   };
 
   const handleCitationClick = (sourceId) => {
+    if (onJumpToTimelineEntry) {
+      onJumpToTimelineEntry(sourceId);
+      return;
+    }
     const target = entries.find((e) => e.id === sourceId);
     if (target && onOpenEntry) {
       onOpenEntry(target);
@@ -148,18 +157,22 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
                     <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
                       Grounded Citations:
                     </span>
-                    {ragResponse.sources.map((src) => (
-                      <button
-                        key={src.id}
-                        onClick={() => handleCitationClick(src.id)}
-                        className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#171A21] border border-[#262B36] text-[#4ECDC4] hover:border-[#4ECDC4] hover:bg-[#4ECDC4]/10 transition-colors inline-flex items-center gap-1"
-                        title={`Open "${src.title}"`}
-                      >
-                        <span>[{formatReadableDate(src.date)}]</span>
-                        <span className="hidden sm:inline text-[#9CA3AF]">· {src.title}</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </button>
-                    ))}
+                    {ragResponse.sources.map((src) => {
+                      const shortDate = formatReadableDate(src.date).replace(/^[A-Za-z]+,\s*/, '');
+                      const zone = getTimeOfDayZone(src.createdAt);
+                      return (
+                        <button
+                          key={src.id}
+                          onClick={() => handleCitationClick(src.id)}
+                          className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#171A21] border border-[#262B36] text-[#4ECDC4] hover:border-[#4ECDC4] hover:bg-[#4ECDC4]/10 transition-colors inline-flex items-center gap-1"
+                          title={`Jump to "${src.title}" on Activity Timeline`}
+                        >
+                          <span>[{shortDate} · {zone}]</span>
+                          <span className="hidden sm:inline text-[#9CA3AF]">· {src.title}</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </motion.div>

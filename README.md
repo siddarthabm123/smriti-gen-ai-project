@@ -1,39 +1,113 @@
 # Smriti — Digital Diary & Personal Activity Summarisation Assistant
 
-**Smriti** is a 100% local-first Generative AI personal journaling and activity-summarisation web application built for a university Generative AI CIA project. It pairs a **"Warm Dusk Editorial"** aesthetic (`#0F1115` obsidian slate, `#171A21` cards, `#F5B742` amber accent, `#4ECDC4` sage teal, `Instrument Serif` + `Inter` + `JetBrains Mono`) with a **Three-Zone Split Editorial + Bento Dashboard** layout.
-
----
-
-## 🏗️ Architecture Summary
-
-### 1. Local-First Storage Design
-- **Zero Backend / Zero Cloud Lock-In**: All diary entries, AI summaries, weekly digests, and user preferences are persisted directly in the browser's `localStorage` (`smriti_entries_v1`, `smriti_settings_v1`, `smriti_weekly_digest_v1`).
-- **Pre-Loaded Seed Data**: Ships with 6 realistic journal entries across the past week so the dashboard, timeline, and RAG search are immediately alive on first visit.
-- **Full Data Ownership**: Users can export or restore their entire archive as `.json` from **Settings**, or export their Weekly Digest as `.md` or printable PDF (`window.print()`).
-
-### 2. Dual-Mode AI Engine (Demo vs. Gemini API)
-Smriti is engineered so live classroom evaluations never fail due to Wi-Fi or API quota limits:
-
-| Mode | How It Works | When to Use |
-| :--- | :--- | :--- |
-| **Smart Demo Mode (Default)** | Deterministic NLP heuristics, sentiment/energy scoring (1–10), task/learning extraction, voice filler cleanup, and keyword+intent RAG retrieval running 100% in-browser. | Classroom demos, offline testing, instant evaluation. |
-| **Gemini Live Mode** | Sends structured prompts directly from the browser to the Google Gemini REST API (`gemini-2.5-flash` / `gemini-2.5-pro`) with JSON schema enforcement. | Live Gen AI inference using a user-supplied API key stored locally. |
-
-### 3. Keyboard Shortcuts
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl / Cmd + Enter` | Trigger AI Daily Summarisation on Today's Entry |
-| `Ctrl / Cmd + K` | Jump directly to **Search & Memory** |
+**Smriti** is a 100% local-first Generative AI personal journaling and activity-summarisation web application built for a university Generative AI CIA project. It pairs a **"Warm Dusk Editorial"** aesthetic (`#0F1115` obsidian slate, `#171A21` cards, `#F5B742` amber accent, `#4ECDC4` sage teal, `Instrument Serif` + `Inter` + `JetBrains Mono`) with a **Three-Zone Split Editorial + Bento Dashboard** layout and installable **PWA** support.
 
 ---
 
 ## ✨ Key Features
 
-- **Raw vs. Distilled Comparison View**: Toggle between **AI Distilled** (2-line TL;DR, Mood & Energy 1–10, Wins, Learnings, Pending Tasks, Category Tags) and **Raw Entry** inside the AI Companion drawer.
-- **Grounded Citations in "Ask My Diary"**: Natural-language RAG Q&A returns clickable date citation chips (e.g., `[Thu, Dec 17]`) that jump directly to the referenced diary entry.
-- **One-Click "Try Sample Raw Dump"**: Instantly populates a messy daily brain-dump in Today's Entry so evaluators can test AI summarisation in one click.
-- **Voice Quick Dump**: Web Speech API dictation with a graceful text-cleanup fallback modal.
-- **Bento Analytics & Weekly Digest**: Time-Distribution Donut Chart, 14-Day Mood & Energy Trend Line Chart, Habits & Streaks, and a printable/exportable Weekly Digest.
+- **Privacy-First Per-User Accounts & Guest Demo Mode**
+  - Clean Sign In / Create Account screen with client-side **salted SHA-256 password hashing** via the browser Web Crypto API (`src/utils/auth.js`).
+  - One-click **"Try as Guest / Demo User (6 Sample Entries)"** for instant evaluation.
+  - Strict per-user `localStorage` isolation so multiple users on the same browser never see each other's entries, drafts, summaries, or API keys.
+
+- **Voice-First Capture & Auto-Saved Drafts**
+  - Prominent **Start Voice Entry** bar using the Web Speech API with a pulsing amber waveform, live interim transcript preview, and automatic punctuation/filler-word cleanup (`cleanVoiceTranscript`), plus a **Voice Transcript Cleaner** fallback modal.
+  - Continuous per-user draft auto-saving (`smriti_user_<id>_draft`) with a `"Draft saved"` indicator so refreshing never loses in-progress writing.
+  - One-click **Try Sample Raw Dump** button in Today's Entry for instant testing.
+
+- **Automatic Focus Detection & Live Mood Signals**
+  - Automatically infers focus areas (`Coding`, `Study`, `Fitness`, `Social`, `Idea`, `Reflection`) in real time as you type and during AI summarisation, with optional one-click manual overrides.
+
+- **Instant AI Summarisation & Raw → Distilled Comparison**
+  - Transforms messy raw notes or voice dumps into a **2-Line TL;DR**, **Mood & Energy Score (1–10)**, **Auto-generated Tags**, **Wins**, **Learnings**, interactive **Pending Tasks**, and a contextual **AI Follow-Up Reflection Prompt**.
+  - Includes an **AI Distilled | Raw Entry** toggle in the AI Companion drawer and a **Side-by-Side | Raw | Distilled** comparison view in the Activity Timeline.
+
+- **Time-of-Day Activity Timeline**
+  - Automatically stamps entries with `HH:MM AM/PM` and groups them chronologically into **Morning** (`05:00 AM – 11:59 AM`), **Afternoon** (`12:00 PM – 05:59 PM`), and **Night** (`06:00 PM – 04:59 AM`) zones.
+
+- **Bento Analytics & Grounded "Ask My Diary" RAG**
+  - Asymmetric Bento Grid featuring a **7-Day Executive Summary**, **Time-Distribution Donut Chart** (Recharts), **14-Day Mood & Energy Trend Line Chart** (Recharts), and **7-Day Normalized Habits & Streaks**.
+  - Natural-language **Ask My Diary** Q&A returns clickable grounded citation chips (e.g., `[Dec 18 · Night]`) that jump directly to and highlight that entry on the Activity Timeline.
+
+- **Weekly Digest, Backup & PWA**
+  - One-click **Weekly Digest** synthesis exportable as **Markdown (`.md`)** or **Print / Save as PDF** (`@media print` light-paper editorial layout).
+  - Scoped **Export My Data (`.json`)** and **Import Backup (`.json`)** in Settings.
+  - Installable **PWA** via `public/manifest.json` and `public/sw.js`.
+
+---
+
+## 🏗️ Architecture Summary
+
+### 1. Local-First Per-User Storage Design
+All state is persisted locally in the browser's `localStorage` with zero external backend dependencies:
+- `smriti_users_v1` — Registered user profiles (`id`, `name`, `email`, `salt`, `passwordHash`)
+- `smriti_session_v1` — Active user session
+- `smriti_user_<userId>_entries` — User-scoped diary entries and AI summaries
+- `smriti_user_<userId>_settings` — User preferences, AI mode, and personal Gemini API key
+- `smriti_user_<userId>_weekly_digest` — Compiled 7-day editorial digest
+- `smriti_user_<userId>_draft` — Auto-saved in-progress editor draft
+
+### 2. Dual-Mode AI Engine (`src/services/aiEngine.js`)
+Smriti is engineered so live classroom evaluations never fail due to Wi-Fi or API quota limits:
+
+| Mode | How It Works | When to Use |
+| :--- | :--- | :--- |
+| **Smart Demo Mode (Default)** | Deterministic NLP heuristics, focus detection, sentiment/energy scoring (1–10), task/learning/follow-up extraction, voice cleanup, and keyword+intent RAG retrieval running 100% in-browser. | Classroom demos, offline testing, instant evaluation. |
+| **Gemini Live Mode** | Calls the Google Gemini REST API (`gemini-2.5-flash`, `gemini-2.5-pro`, or `gemini-2.0-flash`) directly from the browser using your locally stored API key. | Live Gen AI inference with your own Gemini API key. |
+
+To switch to **Gemini Live Mode**, open **Settings** (or click the **Demo Mode Active** badge in the top bar), select **Gemini Live Mode**, and paste your Gemini API key.
+
+### 3. Keyboard Shortcuts
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl / Cmd + Enter` | Generate AI Daily Summary on Today's Entry |
+| `Ctrl / Cmd + K` | Jump directly to **Search & Memory** |
+
+---
+
+## 📁 Project Structure
+
+```text
+├── public/
+│   ├── icon.svg               # Smriti vector app icon
+│   ├── manifest.json          # PWA web app manifest
+│   └── sw.js                  # Service worker for offline caching
+├── src/
+│   ├── components/
+│   │   ├── AISummariesView.jsx    # Weekly Digest & daily summary cards (.md / PDF)
+│   │   ├── ActivityTimeline.jsx   # Morning/Afternoon/Night zones & Raw->Distilled diff
+│   │   ├── AuthScreen.jsx         # Sign In, Create Account & Guest Demo entry
+│   │   ├── BentoDashboard.jsx     # 7-Day Executive Summary, Recharts & Ask My Diary
+│   │   ├── CompanionDrawer.jsx    # Frosted-glass AI sidebar & follow-up prompt
+│   │   ├── NavRail.jsx            # Responsive navigation rail & user session badge
+│   │   ├── SearchMemoryView.jsx   # RAG Q&A, keyword search & tag filtering
+│   │   ├── SettingsView.jsx       # Dual-Mode AI config, prompt & JSON backup/restore
+│   │   └── WritingDesk.jsx        # Voice-first editor, auto-focus chips & draft telemetry
+│   ├── data/
+│   │   └── seedEntries.js         # 6 realistic seed entries & time-zone helpers
+│   ├── services/
+│   │   └── aiEngine.js            # Dual-Mode AI engine (Smart Demo + Gemini REST API)
+│   ├── utils/
+│   │   ├── auth.js                # Web Crypto salted SHA-256 authentication
+│   │   └── storage.js             # Per-user isolated localStorage persistence
+│   ├── App.jsx                    # Main app shell, session routing & shortcuts
+│   ├── index.css                  # Warm Dusk Editorial theme, shimmer & print CSS
+│   └── main.jsx                   # React mount & production SW registration
+├── index.html
+├── package.json
+└── vite.config.js
+```
+
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend**: React 19 + Vite 8
+- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) with `Instrument Serif`, `Inter`, and `JetBrains Mono`
+- **Animations & Icons**: Framer Motion + Lucide React
+- **Charts**: Recharts
+- **Auth & Storage**: Web Crypto API (`SHA-256`) + Browser `localStorage`
 
 ---
 
@@ -45,6 +119,9 @@ npm install
 
 # Start development server
 npm run dev
+
+# Run linter
+npm run lint
 
 # Build for production
 npm run build

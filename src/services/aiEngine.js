@@ -180,6 +180,23 @@ function estimateTimeDistribution(text, chips = []) {
   return entries;
 }
 
+function generateFollowUpQuestion(text, mood, energyScore) {
+  const lower = text.toLowerCase();
+  if (/drained|fatigue|exhausted|late|429|stuck|skipped lunch|tight/.test(lower) || energyScore <= 5) {
+    return 'You mentioned feeling drained—what is one small boundary or recovery habit you can protect tomorrow?';
+  }
+  if (/breakthrough|fixed|solved|personal best|pr|shipped/.test(lower) || energyScore >= 8) {
+    return 'You hit strong momentum today—what specific condition helped you lock into that flow state?';
+  }
+  if (/coffee|aarav|maya|team|sync|group|friend/.test(lower)) {
+    return 'How did today’s conversations shift your perspective or clarity on your next milestone?';
+  }
+  if (/study|lecture|paper|quiz|viva|exam/.test(lower)) {
+    return 'Which concept from today’s study session still feels fuzzy enough to revisit first tomorrow?';
+  }
+  return `Feeling ${mood.toLowerCase()}—what is the single most meaningful 15-minute step you want to start with tomorrow?`;
+}
+
 function demoSummarize(text, chips = []) {
   const sentences = splitSentences(text);
   const { mood, energyScore } = analyzeMoodAndEnergy(text);
@@ -235,6 +252,7 @@ function demoSummarize(text, chips = []) {
     pendingTasks,
     mood,
     energyScore,
+    followUpQuestion: generateFollowUpQuestion(text, mood, energyScore),
     tags: tags.slice(0, 5),
     timeDistribution: estimateTimeDistribution(text, chips),
   };
@@ -324,6 +342,7 @@ Return ONLY valid JSON matching this exact schema:
   "pendingTasks": ["string", ...],
   "mood": "2-3 word mood label",
   "energyScore": 1-10 integer,
+  "followUpQuestion": "One concise, empathetic follow-up reflection question tailored to this entry",
   "detectedFocus": ["Coding"|"Study"|"Fitness"|"Social"|"Idea"|"Reflection"],
   "tags": ["#tag1", "#tag2", "#tag3"],
   "timeDistribution": [{"name": "Coding|Study|Fitness|Social|Idea|Reflection", "hours": number}]
@@ -353,6 +372,9 @@ ${text}
       pendingTasks: Array.isArray(result.pendingTasks) ? result.pendingTasks : [],
       mood: result.mood || 'Reflective',
       energyScore: Number(result.energyScore) || 7,
+      followUpQuestion:
+        result.followUpQuestion ||
+        generateFollowUpQuestion(text, result.mood || 'Reflective', Number(result.energyScore) || 7),
       detectedFocus,
       tags: Array.isArray(result.tags) ? result.tags : [],
       timeDistribution: Array.isArray(result.timeDistribution)
@@ -472,7 +494,12 @@ User Question: ${question}`;
 
     return {
       answer,
-      sources: contextEntries.map((e) => ({ id: e.id, date: e.date, title: e.title })),
+      sources: contextEntries.map((e) => ({
+        id: e.id,
+        date: e.date,
+        createdAt: e.createdAt,
+        title: e.title,
+      })),
     };
   }
 
@@ -515,7 +542,12 @@ User Question: ${question}`;
 
   return {
     answer,
-    sources: contextEntries.map((e) => ({ id: e.id, date: e.date, title: e.title })),
+    sources: contextEntries.map((e) => ({
+      id: e.id,
+      date: e.date,
+      createdAt: e.createdAt,
+      title: e.title,
+    })),
   };
 }
 
